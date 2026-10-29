@@ -14,6 +14,7 @@ import { BUILD_VERSION } from '../utils/BuildInfo';
 import { i18n } from '../utils/I18n';
 import { showKeyboardForField } from '../utils/KeyboardHelper';
 import dataPreferences from '@ohos.data.preferences';
+import pasteboard from '@ohos.pasteboard';
 import { util } from '@kit.ArkTS';
 
 interface MarkdownBlock {
@@ -42,7 +43,7 @@ const PRIVACY_POLICY_RAWFILE = 'bihu-privacy-policy.md';
 const USER_AGREEMENT_RAWFILE = 'bihu-user-agreement.md';
 const PROJECT_CONTACT_EMAIL = 'contact@hengqu.world';
 const PROJECT_HOMEPAGE_URL = 'https://www.hengqu.world';
-const PROJECT_SOURCE_URL = 'https://github.com/hengquworld/freerdp-harmony';
+const PROJECT_SOURCE_URL = 'https://github.com/HengQuWorld/FreeRDP/tree/greentiger2/client/Harmony';
 
 @Entry
 @Component
@@ -70,6 +71,7 @@ struct Index {
   private refreshTimer: number = -1;
   private connectionListScroller: Scroller = new Scroller();
   private nextToastId: number = 1;
+  private systemPasteboard: pasteboard.SystemPasteboard = pasteboard.getSystemPasteboard();
   private reviewPromptOpened: boolean = false;
   private reviewPromptInFlight: boolean = false;
   private lastKnownSessionCount: number = 0;
@@ -414,7 +416,13 @@ struct Index {
   }
 
   private copyText(text: string, message: string): void {
-    console.info(`Copied: ${text}`);
+    this.systemPasteboard.setData(pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, text))
+      .then(() => {
+        this.showToast(message);
+      })
+      .catch(() => {
+        this.showToast(i18n.get(this.appLanguage, 'copy_failed'), true);
+      });
   }
 
   /**

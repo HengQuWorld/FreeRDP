@@ -199,6 +199,7 @@
     "error.transport_failed": "The connection was dropped after reaching the remote desktop: transport error",
     "error.tls_failed": "Could not establish the secure connection: the server certificate or encryption settings were rejected",
     "session.desktop_resize_unsupported": "The remote desktop did not accept the fitted size; showing its native resolution instead",
-    "error.host_unreachable": "Could not reach the remote desktop: the host is unreachable, the port is closed, or the connection was refused"
+    "error.host_unreachable": "Could not reach the remote desktop: the host is unreachable, the port is closed, or the connection was refused",
+    "copy_failed": "Copy failed, please try again"
   }
 }

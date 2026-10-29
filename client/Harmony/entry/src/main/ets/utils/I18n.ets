@@ -297,6 +297,7 @@ class I18nManager {
     s['agreement_launch_prompt'] = '首次使用前，请完整阅读并确认《碧虎远程桌面隐私协议》与《碧虎远程桌面用户协议》，同意后方可继续使用应用。';
     s['agreement_review_hint'] = '以下内容与首启展示保持一致，支持在应用内随时查看完整文本。';
     s['copied_to_clipboard'] = '已复制';
+    s['copy_failed'] = '复制失败，请稍后重试';
     s['select_language'] = '选择语言';
     s['follow_system'] = '跟随系统';
     s['session.connected'] = '已连接到远程桌面';
