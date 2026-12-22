@@ -124,9 +124,8 @@ public class GlobalApp extends Application implements LibFreeRDP.EventListener
 
 	static public void freeSession(long instance)
 	{
-		if (GlobalApp.sessionMap.containsKey(instance))
+		if (GlobalApp.sessionMap.remove(instance) != null)
 		{
-			GlobalApp.sessionMap.remove(instance);
 			LibFreeRDP.freeInstance(instance);
 		}
 	}

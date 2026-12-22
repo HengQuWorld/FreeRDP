@@ -412,12 +412,18 @@ android_cliprdr_server_format_data_response(CliprdrClientContext* cliprdr,
 		JNIEnv* env = nullptr;
 		formatId = ClipboardRegisterFormat(afc->clipboard, "text/plain");
 		char* data = (char*)ClipboardGetData(afc->clipboard, formatId, &size);
+		if (!data)
+			return CHANNEL_RC_OK;
 		jboolean attached = jni_attach_thread(&env);
 		size = strnlen(data, size);
 		jstring jdata = jniNewStringUTF(env, data, size);
-		freerdp_callback("OnRemoteClipboardChanged", "(JLjava/lang/String;)V", (jlong)instance,
-		                 jdata);
-		(*env)->DeleteLocalRef(env, jdata);
+		if (jdata)
+		{
+			freerdp_callback("OnRemoteClipboardChanged", "(JLjava/lang/String;)V", (jlong)instance,
+			                 jdata);
+			(*env)->DeleteLocalRef(env, jdata);
+		}
+		free(data);
 
 		if (attached == JNI_TRUE)
 			jni_detach_thread();
@@ -496,6 +502,8 @@ BOOL android_cliprdr_uninit(androidContext* afc, CliprdrClientContext* cliprdr)
 	cliprdr->custom = nullptr;
 	afc->cliprdr = nullptr;
 	ClipboardDestroy(afc->clipboard);
+	afc->clipboard = nullptr;
 	(void)CloseHandle(afc->clipboardRequestEvent);
+	afc->clipboardRequestEvent = nullptr;
 	return TRUE;
 }

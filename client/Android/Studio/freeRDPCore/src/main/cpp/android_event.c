@@ -13,6 +13,7 @@
 #include <freerdp/config.h>
 
 #include <winpr/crt.h>
+#include <winpr/synch.h>
 
 #include <freerdp/freerdp.h>
 #include <freerdp/log.h>
@@ -24,57 +25,66 @@
 
 BOOL android_push_event(freerdp* inst, ANDROID_EVENT* event)
 {
-	androidContext* aCtx = (androidContext*)inst->context;
+	androidContext* aCtx = nullptr;
+	ANDROID_EVENT_QUEUE* queue = nullptr;
+	BOOL rc = FALSE;
 
-	if (aCtx->event_queue->count >= aCtx->event_queue->size)
+	if (!inst || !inst->context || !event)
+		return FALSE;
+
+	aCtx = (androidContext*)inst->context;
+	queue = aCtx->event_queue;
+
+	if (!queue)
+		return FALSE;
+
+	EnterCriticalSection(&queue->lock);
+
+	if (queue->count >= queue->size)
 	{
-		size_t new_size = aCtx->event_queue->size;
+		size_t new_size = (size_t)queue->size;
 		do
 		{
 			if (new_size >= SIZE_MAX - 128ull)
-				return FALSE;
+				goto fail;
 
 			new_size += 128ull;
-		} while (new_size <= aCtx->event_queue->count);
-		void* new_events =
-		    realloc((void*)aCtx->event_queue->events, sizeof(ANDROID_EVENT*) * new_size);
+		} while (new_size <= (size_t)queue->count);
+		void* new_events = realloc((void*)queue->events, sizeof(ANDROID_EVENT*) * new_size);
 
 		if (!new_events)
-			return FALSE;
+			goto fail;
 
-		aCtx->event_queue->events = new_events;
-		aCtx->event_queue->size = new_size;
+		queue->events = (ANDROID_EVENT**)new_events;
+		queue->size = (int)new_size;
 	}
 
-	aCtx->event_queue->events[(aCtx->event_queue->count)++] = event;
-	return SetEvent(aCtx->event_queue->isSet);
-}
-
-static ANDROID_EVENT* android_peek_event(ANDROID_EVENT_QUEUE* queue)
-{
-	ANDROID_EVENT* event;
-
-	if (queue->count < 1)
-		return nullptr;
-
-	event = queue->events[0];
-	return event;
+	queue->events[queue->count++] = event;
+	rc = SetEvent(queue->isSet);
+fail:
+	LeaveCriticalSection(&queue->lock);
+	return rc;
 }
 
 static ANDROID_EVENT* android_pop_event(ANDROID_EVENT_QUEUE* queue)
 {
-	ANDROID_EVENT* event;
+	ANDROID_EVENT* event = nullptr;
 
-	if (queue->count < 1)
+	if (!queue)
 		return nullptr;
 
-	event = queue->events[0];
-	(queue->count)--;
-
-	for (size_t i = 0; i < queue->count; i++)
+	EnterCriticalSection(&queue->lock);
+	if (queue->count > 0)
 	{
-		queue->events[i] = queue->events[i + 1];
+		event = queue->events[0];
+		queue->count--;
+
+		for (size_t i = 0; i < (size_t)queue->count; i++)
+			queue->events[i] = queue->events[i + 1];
+
+		queue->events[queue->count] = nullptr;
 	}
+	LeaveCriticalSection(&queue->lock);
 
 	return event;
 }
@@ -89,11 +99,14 @@ static BOOL android_process_event(ANDROID_EVENT_QUEUE* queue, freerdp* inst)
 	context = inst->context;
 	WINPR_ASSERT(context);
 
-	while (android_peek_event(queue))
+	while (TRUE)
 	{
 		BOOL rc = FALSE;
 		androidContext* afc = (androidContext*)context;
 		ANDROID_EVENT* event = android_pop_event(queue);
+
+		if (!event)
+			break;
 
 		WINPR_ASSERT(event);
 
@@ -129,15 +142,25 @@ static BOOL android_process_event(ANDROID_EVENT_QUEUE* queue, freerdp* inst)
 			case EVENT_TYPE_CLIPBOARD:
 			{
 				ANDROID_EVENT_CLIPBOARD* clipboard_event = (ANDROID_EVENT_CLIPBOARD*)event;
-				UINT32 formatId = ClipboardRegisterFormat(afc->clipboard, "text/plain");
-				UINT32 size = clipboard_event->data_length;
 
-				if (size)
-					ClipboardSetData(afc->clipboard, formatId, clipboard_event->data, size);
+				/* The clipboard channel may already be torn down; drop the event safely. */
+				if (afc->clipboard && afc->cliprdr)
+				{
+					UINT32 formatId = ClipboardRegisterFormat(afc->clipboard, "text/plain");
+					UINT32 size = (UINT32)clipboard_event->data_length;
+
+					if (formatId != 0)
+					{
+						if (size && clipboard_event->data)
+							ClipboardSetData(afc->clipboard, formatId, clipboard_event->data, size);
+						else
+							ClipboardEmpty(afc->clipboard);
+					}
+
+					rc = (android_cliprdr_send_client_format_list(afc->cliprdr) == CHANNEL_RC_OK);
+				}
 				else
-					ClipboardEmpty(afc->clipboard);
-
-				rc = (android_cliprdr_send_client_format_list(afc->cliprdr) == CHANNEL_RC_OK);
+					rc = TRUE;
 			}
 			break;
 
@@ -306,8 +329,13 @@ static void android_event_clipboard_free(ANDROID_EVENT_CLIPBOARD* event)
 
 BOOL android_event_queue_init(freerdp* inst)
 {
-	androidContext* aCtx = (androidContext*)inst->context;
+	androidContext* aCtx;
 	ANDROID_EVENT_QUEUE* queue;
+
+	if (!inst || !inst->context)
+		return FALSE;
+
+	aCtx = (androidContext*)inst->context;
 	queue = (ANDROID_EVENT_QUEUE*)calloc(1, sizeof(ANDROID_EVENT_QUEUE));
 
 	if (!queue)
@@ -316,12 +344,14 @@ BOOL android_event_queue_init(freerdp* inst)
 		return FALSE;
 	}
 
+	InitializeCriticalSection(&queue->lock);
 	queue->size = 16;
 	queue->count = 0;
 	queue->isSet = CreateEventA(nullptr, TRUE, FALSE, nullptr);
 
 	if (!queue->isSet)
 	{
+		DeleteCriticalSection(&queue->lock);
 		free(queue);
 		return FALSE;
 	}
@@ -332,6 +362,7 @@ BOOL android_event_queue_init(freerdp* inst)
 	{
 		WLog_ERR(TAG, "android_event_queue_init: memory allocation failed");
 		(void)CloseHandle(queue->isSet);
+		DeleteCriticalSection(&queue->lock);
 		free(queue);
 		return FALSE;
 	}
@@ -350,25 +381,37 @@ void android_event_queue_uninit(freerdp* inst)
 
 	aCtx = (androidContext*)inst->context;
 	queue = aCtx->event_queue;
+	aCtx->event_queue = nullptr;
 
-	if (queue)
+	if (!queue)
+		return;
+
+	EnterCriticalSection(&queue->lock);
+
+	if (queue->events)
 	{
-		if (queue->isSet)
+		for (int i = 0; i < queue->count; i++)
 		{
-			(void)CloseHandle(queue->isSet);
-			queue->isSet = nullptr;
+			android_event_free(queue->events[i]);
+			queue->events[i] = nullptr;
 		}
 
-		if (queue->events)
-		{
-			free(queue->events);
-			queue->events = nullptr;
-			queue->size = 0;
-			queue->count = 0;
-		}
-
-		free(queue);
+		free(queue->events);
+		queue->events = nullptr;
 	}
+
+	queue->size = 0;
+	queue->count = 0;
+
+	if (queue->isSet)
+	{
+		(void)CloseHandle(queue->isSet);
+		queue->isSet = nullptr;
+	}
+
+	LeaveCriticalSection(&queue->lock);
+	DeleteCriticalSection(&queue->lock);
+	free(queue);
 }
 
 void android_event_free(ANDROID_EVENT* event)

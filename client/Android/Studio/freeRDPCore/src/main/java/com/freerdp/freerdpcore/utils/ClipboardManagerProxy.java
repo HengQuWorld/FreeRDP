@@ -61,7 +61,9 @@ public abstract class ClipboardManagerProxy
 	    extends ClipboardManagerProxy implements ClipboardManager.OnPrimaryClipChangedListener
 	{
 		private final ClipboardManager mClipboardManager;
-		private OnClipboardChangedListener mListener;
+		private volatile OnClipboardChangedListener mListener;
+		private final Object mLastSetLock = new Object();
+		private String mLastSetData;
 
 		public HCClipboardManager(Context ctx)
 		{
@@ -70,38 +72,83 @@ public abstract class ClipboardManagerProxy
 
 		@Override public void setClipboardData(String data)
 		{
-			mClipboardManager.setPrimaryClip(
-			    ClipData.newPlainText("rdp-clipboard", data == null ? "" : data));
+			if (mClipboardManager == null)
+				return;
+			final String value = data == null ? "" : data;
+			synchronized (mLastSetLock)
+			{
+				mLastSetData = value;
+			}
+			try
+			{
+				mClipboardManager.setPrimaryClip(ClipData.newPlainText("rdp-clipboard", value));
+			}
+			catch (Exception e)
+			{
+				// Clipboard access may be denied while the app is in the background.
+			}
+		}
+
+		private boolean consumeSelfUpdate(String data)
+		{
+			synchronized (mLastSetLock)
+			{
+				if (mLastSetData == null)
+					return false;
+				final boolean self = mLastSetData.equals(data);
+				mLastSetData = null;
+				return self;
+			}
 		}
 
 		@Override public void onPrimaryClipChanged()
 		{
-			ClipData clip = mClipboardManager.getPrimaryClip();
-			String data = null;
+			if (mClipboardManager == null)
+				return;
 
-			if (clip != null && clip.getItemCount() > 0)
+			String data = null;
+			try
 			{
-				CharSequence cs = clip.getItemAt(0).getText();
-				if (cs != null)
-					data = cs.toString();
+				ClipData clip = mClipboardManager.getPrimaryClip();
+
+				if (clip != null && clip.getItemCount() > 0)
+				{
+					CharSequence cs = clip.getItemAt(0).getText();
+					if (cs != null)
+						data = cs.toString();
+				}
 			}
-			if (mListener != null)
+			catch (Exception e)
 			{
-				mListener.onClipboardChanged(data);
+				// Reading the clip may fail if the app has no focus or permission.
+				return;
+			}
+
+			// Ignore the echo triggered by our own setClipboardData() call so the
+			// remote clipboard is not sent straight back to the server.
+			if (data != null && consumeSelfUpdate(data))
+				return;
+
+			final OnClipboardChangedListener listener = mListener;
+			if (listener != null)
+			{
+				listener.onClipboardChanged(data);
 			}
 		}
 
 		@Override public void addClipboardChangedListener(OnClipboardChangedListener listener)
 		{
 			mListener = listener;
-			mClipboardManager.addPrimaryClipChangedListener(this);
+			if (mClipboardManager != null)
+				mClipboardManager.addPrimaryClipChangedListener(this);
 		}
 
 		@Override
 		public void removeClipboardboardChangedListener(OnClipboardChangedListener listener)
 		{
 			mListener = null;
-			mClipboardManager.removePrimaryClipChangedListener(this);
+			if (mClipboardManager != null)
+				mClipboardManager.removePrimaryClipChangedListener(this);
 		}
 
 		@Override public void getPrimaryClipManually()

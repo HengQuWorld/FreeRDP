@@ -38,7 +38,7 @@ public class SessionState implements Parcelable
 	private final BookmarkBase bookmark;
 	private final Uri openUri;
 	private BitmapDrawable surface;
-	private LibFreeRDP.UIEventListener uiEventListener;
+	private volatile LibFreeRDP.UIEventListener uiEventListener;
 
 	public SessionState(Parcel parcel)
 	{

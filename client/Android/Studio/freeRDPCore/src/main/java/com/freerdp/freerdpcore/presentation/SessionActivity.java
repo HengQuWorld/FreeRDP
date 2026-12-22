@@ -66,8 +66,8 @@ public class SessionActivity extends AppCompatActivity
 	public static final String PARAM_CONNECTION_REFERENCE = "conRef";
 	public static final String PARAM_INSTANCE = "instance";
 	private static final String TAG = "FreeRDP.SessionActivity";
-	private Bitmap bitmap;
-	private SessionState session;
+	private volatile Bitmap bitmap;
+	private volatile SessionState session;
 	private SessionView sessionView;
 	private TouchPointerView touchPointerView;
 
@@ -114,7 +114,7 @@ public class SessionActivity extends AppCompatActivity
 	private ClipboardManagerProxy mClipboardManager;
 	private SessionInputManager inputManager;
 	private SessionDialogs dialogs;
-    private boolean sessionInputAttached = false;
+    private volatile boolean sessionInputAttached = false;
 
 	private void hideSystemBars()
 	{
@@ -291,7 +291,19 @@ public class SessionActivity extends AppCompatActivity
 		{
 			connectThread.interrupt();
 		}
+
+		// Detach every callback source before tearing down the native session.
+		final SessionState currentSession = session;
+		session = null;
+		if (currentSession != null)
+			currentSession.setUIEventListener(null);
+
 		detachSessionInput();
+
+		// remove clipboard listener before the session is freed
+		if (mClipboardManager != null)
+			mClipboardManager.removeClipboardboardChangedListener(this);
+
 		super.onDestroy();
 		Log.v(TAG, "Session.onDestroy");
 
@@ -300,24 +312,16 @@ public class SessionActivity extends AppCompatActivity
 
 		// Disconnect all remaining sessions.
 		Collection<SessionState> sessions = GlobalApp.getSessions();
-		for (SessionState session : sessions)
-			LibFreeRDP.disconnect(session.getInstance());
+		for (SessionState cur : sessions)
+			LibFreeRDP.disconnect(cur.getInstance());
 
 		// unregister freerdp session listener
-		sessionViewModel.unregister();
-
-		// remove clipboard listener
-		if (mClipboardManager != null)
-			mClipboardManager.removeClipboardboardChangedListener(this);
+		if (sessionViewModel != null)
+			sessionViewModel.unregister();
 
 		// free session
-		if (session != null)
-		{
-			session.setUIEventListener(null);
-			GlobalApp.freeSession(session.getInstance());
-		}
-
-		session = null;
+		if (currentSession != null)
+			GlobalApp.freeSession(currentSession.getInstance());
 	}
 
 	@Override public void onConfigurationChanged(Configuration newConfig)
@@ -520,7 +524,9 @@ public class SessionActivity extends AppCompatActivity
 		else if (itemId == R.id.session_disconnect)
 		{
 			inputManager.hideKeyboards();
-			LibFreeRDP.disconnect(session.getInstance());
+			final SessionState s = session;
+			if (s != null)
+				LibFreeRDP.disconnect(s.getInstance());
 		}
 
 		return true;
@@ -540,7 +546,9 @@ public class SessionActivity extends AppCompatActivity
 		}
 		if (System.currentTimeMillis() - backPressedTime < 2000)
 		{
-			LibFreeRDP.disconnect(session.getInstance());
+			final SessionState s = session;
+			if (s != null)
+				LibFreeRDP.disconnect(s.getInstance());
 		}
 		else
 		{
@@ -590,18 +598,21 @@ public class SessionActivity extends AppCompatActivity
 	// LibFreeRDP UI event listener implementation
 	@Override public void OnSettingsChanged(int width, int height, int bpp)
 	{
+		final SessionState s = session;
+		if (s == null)
+			return;
 
 		if (bpp > 16)
 			bitmap = Bitmap.createBitmap(width, height, Config.ARGB_8888);
 		else
 			bitmap = Bitmap.createBitmap(width, height, Config.RGB_565);
 
-		session.setSurface(new BitmapDrawable(getResources(), bitmap));
+		s.setSurface(new BitmapDrawable(getResources(), bitmap));
 
 		if (inputManager != null)
 			inputManager.setBitmap(bitmap);
 
-		if (session.getBookmark() == null)
+		if (s.getBookmark() == null)
 		{
 			// Return immediately if we launch from URI
 			return;
@@ -611,7 +622,7 @@ public class SessionActivity extends AppCompatActivity
 		// FIXME: the additional check (settings.getWidth() != width + 1) is for
 		// the RDVH bug fix to avoid accidental notifications
 		// (refer to android_freerdp.c for more info on this problem)
-		BookmarkBase.ScreenSettings settings = session.getBookmark().getActiveScreenSettings();
+		BookmarkBase.ScreenSettings settings = s.getBookmark().getActiveScreenSettings();
 		if ((settings.getWidth() != width && settings.getWidth() != width + 1) ||
 		    settings.getHeight() != height || settings.getColors() != bpp)
 			uiHandler.sendMessage(Message.obtain(
@@ -620,9 +631,16 @@ public class SessionActivity extends AppCompatActivity
 
 	@Override public void OnGraphicsUpdate(int x, int y, int width, int height)
 	{
-		LibFreeRDP.updateGraphics(session.getInstance(), bitmap, x, y, width, height);
+		final SessionState s = session;
+		final Bitmap surface = bitmap;
+		if (s == null || surface == null || isDestroyed())
+			return;
 
-		sessionView.addInvalidRegion(new Rect(x, y, x + width, y + height));
+		if (!LibFreeRDP.updateGraphics(s.getInstance(), surface, x, y, width, height))
+			return;
+
+		if (sessionView != null)
+			sessionView.addInvalidRegion(new Rect(x, y, x + width, y + height));
 
 		/*
 		 * since sessionView can only be modified from the UI thread any
@@ -634,12 +652,16 @@ public class SessionActivity extends AppCompatActivity
 
 	@Override public void OnGraphicsResize(int width, int height, int bpp)
 	{
+		final SessionState s = session;
+		if (s == null)
+			return;
+
 		// replace bitmap
 		if (bpp > 16)
 			bitmap = Bitmap.createBitmap(width, height, Config.ARGB_8888);
 		else
 			bitmap = Bitmap.createBitmap(width, height, Config.RGB_565);
-		session.setSurface(new BitmapDrawable(getResources(), bitmap));
+		s.setSurface(new BitmapDrawable(getResources(), bitmap));
 
 		if (inputManager != null)
 			inputManager.setBitmap(bitmap);
@@ -688,7 +710,12 @@ public class SessionActivity extends AppCompatActivity
 	@Override public void OnRemoteClipboardChanged(String data)
 	{
 		Log.v(TAG, "OnRemoteClipboardChanged: " + data);
-		mClipboardManager.setClipboardData(data);
+		final String value = data;
+		uiHandler.post(() -> {
+			if (isFinishing() || isDestroyed() || mClipboardManager == null)
+				return;
+			mClipboardManager.setClipboardData(value);
+		});
 	}
 
 	// ****************************************************************************
@@ -706,9 +733,10 @@ public class SessionActivity extends AppCompatActivity
 	@Override public void onClipboardChanged(String data)
 	{
 		Log.v(TAG, "onClipboardChanged: " + data);
-                if (!sessionInputAttached || session == null)
-                        return;
-                LibFreeRDP.sendClipboardData(session.getInstance(), data);
+		final SessionState s = session;
+		if (!sessionInputAttached || s == null || isFinishing() || isDestroyed())
+			return;
+		LibFreeRDP.sendClipboardData(s.getInstance(), data);
 	}
 
 	private void onConnectionStateChanged(SessionViewModel.ConnectionState state)

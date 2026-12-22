@@ -36,6 +36,9 @@ public class LibFreeRDP
 
 	private static final LongSparseArray<Boolean> mInstanceState = new LongSparseArray<>();
 
+	/** Serializes native JNI calls against freerdp_free() so a stale instance is never used. */
+	private static final Object mNativeLock = new Object();
+
 	public static final long VERIFY_CERT_FLAG_NONE = 0x00;
 	public static final long VERIFY_CERT_FLAG_LEGACY = 0x02;
 	public static final long VERIFY_CERT_FLAG_REDIRECT = 0x10;
@@ -167,12 +170,19 @@ public class LibFreeRDP
 
 	public static void freeInstance(long inst)
 	{
+		boolean connected;
 		synchronized (mInstanceState)
 		{
-			if (mInstanceState.get(inst, false))
-			{
-				freerdp_disconnect(inst);
-			}
+			connected = mInstanceState.get(inst, false);
+		}
+		if (connected)
+		{
+			disconnect(inst);
+		}
+
+		boolean interrupted = false;
+		synchronized (mInstanceState)
+		{
 			while (mInstanceState.get(inst, false))
 			{
 				try
@@ -181,40 +191,68 @@ public class LibFreeRDP
 				}
 				catch (InterruptedException e)
 				{
-					throw new RuntimeException();
+					interrupted = true;
 				}
 			}
+			mInstanceState.remove(inst);
 		}
-		freerdp_free(inst);
+		if (interrupted)
+			Thread.currentThread().interrupt();
+
+		synchronized (mNativeLock)
+		{
+			freerdp_free(inst);
+		}
 	}
 
 	public static boolean connect(long inst)
 	{
-		synchronized (mInstanceState)
+		synchronized (mNativeLock)
 		{
-			if (mInstanceState.get(inst, false))
+			synchronized (mInstanceState)
 			{
-				throw new RuntimeException("instance already connected");
+				if (mInstanceState.get(inst, false))
+				{
+					throw new RuntimeException("instance already connected");
+				}
+				// Mark as live before starting the native thread so freeInstance()
+				// cannot free the instance while it is still connecting.
+				mInstanceState.put(inst, true);
 			}
+			final boolean rc = freerdp_connect(inst);
+			if (!rc)
+			{
+				synchronized (mInstanceState)
+				{
+					mInstanceState.remove(inst);
+					mInstanceState.notifyAll();
+				}
+			}
+			return rc;
 		}
-		return freerdp_connect(inst);
 	}
 
 	public static boolean disconnect(long inst)
 	{
-		synchronized (mInstanceState)
+		synchronized (mNativeLock)
 		{
-			if (mInstanceState.get(inst, false))
+			synchronized (mInstanceState)
 			{
-				return freerdp_disconnect(inst);
+				if (mInstanceState.get(inst, false))
+				{
+					return freerdp_disconnect(inst);
+				}
+				return true;
 			}
-			return true;
 		}
 	}
 
 	public static boolean cancelConnection(long inst)
 	{
-		return freerdp_disconnect(inst);
+		synchronized (mNativeLock)
+		{
+			return freerdp_disconnect(inst);
+		}
 	}
 
 	private static String addFlag(String name, boolean enabled)
@@ -493,35 +531,54 @@ public class LibFreeRDP
 	public static boolean updateGraphics(long inst, Bitmap bitmap, int x, int y, int width,
 	                                     int height)
 	{
-		return freerdp_update_graphics(inst, bitmap, x, y, width, height);
+		if (bitmap == null)
+			return false;
+		synchronized (mNativeLock)
+		{
+			if (!isInstanceConnected(inst))
+				return false;
+			return freerdp_update_graphics(inst, bitmap, x, y, width, height);
+		}
 	}
 
 	public static boolean sendCursorEvent(long inst, int x, int y, int flags)
 	{
-		if (!isInstanceConnected(inst))
-			return false;
-		return freerdp_send_cursor_event(inst, x, y, flags);
+		synchronized (mNativeLock)
+		{
+			if (!isInstanceConnected(inst))
+				return false;
+			return freerdp_send_cursor_event(inst, x, y, flags);
+		}
 	}
 
 	public static boolean sendKeyEvent(long inst, int keycode, boolean down)
 	{
-		if (!isInstanceConnected(inst))
-			return false;
-		return freerdp_send_key_event(inst, keycode, down);
+		synchronized (mNativeLock)
+		{
+			if (!isInstanceConnected(inst))
+				return false;
+			return freerdp_send_key_event(inst, keycode, down);
+		}
 	}
 
 	public static boolean sendUnicodeKeyEvent(long inst, int keycode, boolean down)
 	{
-		if (!isInstanceConnected(inst))
-			return false;
-		return freerdp_send_unicodekey_event(inst, keycode, down);
+		synchronized (mNativeLock)
+		{
+			if (!isInstanceConnected(inst))
+				return false;
+			return freerdp_send_unicodekey_event(inst, keycode, down);
+		}
 	}
 
 	public static boolean sendClipboardData(long inst, String data)
 	{
-		if (!isInstanceConnected(inst))
-			return false;
-		return freerdp_send_clipboard_data(inst, data);
+		synchronized (mNativeLock)
+		{
+			if (!isInstanceConnected(inst))
+				return false;
+			return freerdp_send_clipboard_data(inst, data);
+		}
 	}
 
 	private static boolean isInstanceConnected(long inst)
@@ -538,7 +595,7 @@ public class LibFreeRDP
 			listener.OnConnectionSuccess(inst);
 		synchronized (mInstanceState)
 		{
-			mInstanceState.append(inst, true);
+			mInstanceState.put(inst, true);
 			mInstanceState.notifyAll();
 		}
 	}

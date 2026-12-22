@@ -13,6 +13,7 @@
 #define FREERDP_CLIENT_ANDROID_EVENT_H
 #include <freerdp/freerdp.h>
 #include <freerdp/api.h>
+#include <winpr/synch.h>
 
 #define EVENT_TYPE_KEY 1
 #define EVENT_TYPE_CURSOR 2
@@ -53,6 +54,7 @@ typedef struct
 	int count;
 	HANDLE isSet;
 	ANDROID_EVENT** events;
+	CRITICAL_SECTION lock;
 } ANDROID_EVENT_QUEUE;
 
 FREERDP_LOCAL BOOL android_push_event(freerdp* inst, ANDROID_EVENT* event);

@@ -433,6 +433,12 @@ static int android_freerdp_run(freerdp* instance)
 
 	inputEvent = android_get_handle(instance);
 
+	if (!inputEvent)
+	{
+		WLog_ERR(TAG, "android event queue is not initialized");
+		return WAIT_FAILED;
+	}
+
 	while (!freerdp_shall_disconnect_context(instance->context))
 	{
 		DWORD tmp;
@@ -549,8 +555,20 @@ static BOOL android_client_new(freerdp* instance, rdpContext* context)
 
 static void android_client_free(freerdp* instance, rdpContext* context)
 {
+	androidContext* aCtx;
+
 	if (!context)
 		return;
+
+	aCtx = (androidContext*)context;
+
+	if (aCtx->thread)
+	{
+		HANDLE thread = aCtx->thread;
+		aCtx->thread = nullptr;
+		(void)WaitForSingleObject(thread, INFINITE);
+		(void)CloseHandle(thread);
+	}
 
 	android_event_queue_uninit(instance);
 }
@@ -799,7 +817,7 @@ Java_com_freerdp_freerdpcore_services_LibFreeRDP_freerdp_1update_1graphics(JNIEn
 	freerdp* inst = (freerdp*)instance;
 	rdpGdi* gdi;
 
-	if (!env || !cls || !inst)
+	if (!env || !cls || !inst || !inst->context)
 	{
 		WLog_FATAL(TAG, "(env=%p, cls=%p, instance=%" PRId64, (void*)env, (void*)cls,
 		           (int64_t)instance);
@@ -807,6 +825,9 @@ Java_com_freerdp_freerdpcore_services_LibFreeRDP_freerdp_1update_1graphics(JNIEn
 	}
 
 	gdi = inst->context->gdi;
+
+	if (!gdi || !gdi->primary_buffer)
+		return JNI_FALSE;
 
 	if ((ret = AndroidBitmap_getInfo(env, bitmap, &info)) < 0)
 	{
@@ -865,6 +886,10 @@ Java_com_freerdp_freerdpcore_services_LibFreeRDP_freerdp_1send_1key_1event(JNIEn
 	DWORD scancode;
 	ANDROID_EVENT* event;
 	freerdp* inst = (freerdp*)instance;
+
+	if (!env || !inst || !inst->context)
+		return JNI_FALSE;
+
 	scancode = GetVirtualScanCodeFromVirtualKeyCode(keycode, 4);
 	int flags = (down == JNI_TRUE) ? KBD_FLAGS_DOWN : KBD_FLAGS_RELEASE;
 	flags |= (scancode & KBDEXT) ? KBD_FLAGS_EXTENDED : 0;
@@ -890,6 +915,10 @@ Java_com_freerdp_freerdpcore_services_LibFreeRDP_freerdp_1send_1unicodekey_1even
 	ANDROID_EVENT* event;
 	freerdp* inst = (freerdp*)instance;
 	UINT16 flags = (down == JNI_TRUE) ? 0 : KBD_FLAGS_RELEASE;
+
+	if (!env || !inst || !inst->context)
+		return JNI_FALSE;
+
 	event = (ANDROID_EVENT*)android_event_unicodekey_new(flags, keycode);
 
 	if (!event)
@@ -911,6 +940,10 @@ Java_com_freerdp_freerdpcore_services_LibFreeRDP_freerdp_1send_1cursor_1event(
 {
 	ANDROID_EVENT* event;
 	freerdp* inst = (freerdp*)instance;
+
+	if (!env || !inst || !inst->context)
+		return JNI_FALSE;
+
 	event = (ANDROID_EVENT*)android_event_cursor_new(flags, x, y);
 
 	if (!event)
@@ -934,9 +967,19 @@ Java_com_freerdp_freerdpcore_services_LibFreeRDP_freerdp_1send_1clipboard_1data(
 {
 	ANDROID_EVENT* event;
 	freerdp* inst = (freerdp*)instance;
-	const char* data = jdata != nullptr ? (*env)->GetStringUTFChars(env, jdata, nullptr) : nullptr;
-	const size_t data_length = data ? (*env)->GetStringUTFLength(env, jdata) : 0;
+	const char* data = nullptr;
+	size_t data_length = 0;
 	jboolean ret = JNI_FALSE;
+
+	if (!env || !inst || !inst->context)
+		return JNI_FALSE;
+
+	if (jdata != nullptr)
+	{
+		data = (*env)->GetStringUTFChars(env, jdata, nullptr);
+		if (data)
+			data_length = (*env)->GetStringUTFLength(env, jdata);
+	}
 	event = (ANDROID_EVENT*)android_event_clipboard_new((void*)data, data_length);
 
 	if (!event)
@@ -948,7 +991,7 @@ Java_com_freerdp_freerdpcore_services_LibFreeRDP_freerdp_1send_1clipboard_1data(
 		goto out_fail;
 	}
 
-	WLog_DBG(TAG, "send_clipboard_data: (%s)", data);
+	WLog_DBG(TAG, "send_clipboard_data: (%s)", data ? data : "(null)");
 	ret = JNI_TRUE;
 out_fail:
 
