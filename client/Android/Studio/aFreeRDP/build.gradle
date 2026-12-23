@@ -121,6 +121,57 @@ task generateLauncherIconsFromHarmonySvg {
     }
 }
 
+task syncAgreementDocs {
+    def assetsDir = file('src/main/assets')
+    def agreements = [
+        'bihu-privacy-policy.md': 'https://www.hengqu.world/api/agreements/bihu-privacy-policy',
+        'bihu-user-agreement.md': 'https://www.hengqu.world/api/agreements/bihu-user-agreement'
+    ]
+    outputs.upToDateWhen { false }
+
+    doLast {
+        assetsDir.mkdirs()
+        agreements.each { filename, url ->
+            File target = new File(assetsDir, filename)
+            String content = null
+            try {
+                def connection = new URL(url).openConnection()
+                connection.connectTimeout = 5000
+                connection.readTimeout = 10000
+                connection.setRequestProperty('User-Agent', 'freerdp-android-build/1.0')
+                if (connection instanceof HttpURLConnection) {
+                    int status = connection.responseCode
+                    if (status != 200)
+                        throw new IOException("HTTP ${status}")
+                }
+                content = connection.inputStream.getText('UTF-8')
+            } catch (Exception e) {
+                logger.warn("[syncAgreementDocs] WARNING: failed to fetch ${url}: ${e.message}")
+            }
+
+            if (content == null) {
+                def titleSuffix = filename.contains('privacy') ? '隐私协议' : '用户协议'
+                def displayUrl = url.replace('/api/agreements/', '/agreements/')
+                content = """# 碧虎远程桌面${titleSuffix}
+
+> 无法在构建时获取协议原文。
+>
+> 正式版本请访问官方网站：${displayUrl}
+
+---
+
+请访问 [${displayUrl}](${displayUrl}) 阅读完整协议。
+"""
+            }
+
+            if (!target.exists() || target.getText('UTF-8') != content) {
+                target.write(content, 'UTF-8')
+            }
+        }
+    }
+}
+
 tasks.named('preBuild').configure {
     dependsOn generateLauncherIconsFromHarmonySvg
+    dependsOn syncAgreementDocs
 }

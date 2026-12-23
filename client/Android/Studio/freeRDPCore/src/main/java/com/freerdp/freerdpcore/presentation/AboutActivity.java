@@ -45,6 +45,15 @@ public class AboutActivity extends AppCompatActivity
 
 		mWebView = findViewById(R.id.activity_about_webview);
 
+		findViewById(R.id.about_privacy_policy)
+		    .setOnClickListener(v -> AgreementViewerDialog.show(
+		                               this, R.string.privacy_policy_section_title,
+		                               AgreementsConsentDialog.ASSET_PRIVACY_POLICY));
+		findViewById(R.id.about_user_agreement)
+		    .setOnClickListener(v -> AgreementViewerDialog.show(
+		                               this, R.string.user_agreement_section_title,
+		                               AgreementsConsentDialog.ASSET_USER_AGREEMENT));
+
 		WebSettings settings = mWebView.getSettings();
 		settings.setDomStorageEnabled(true);
 		settings.setUseWideViewPort(true);

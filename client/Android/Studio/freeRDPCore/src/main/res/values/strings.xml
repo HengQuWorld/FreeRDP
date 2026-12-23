@@ -46,6 +46,8 @@
     <string name="settings_label">Label</string>
     <string name="settings_hostname">Hostname</string>
     <string name="settings_port">Port</string>
+    <string name="settings_required_field_title" translatable="false">%1$s *</string>
+    <string name="settings_required_hint">Fields marked with * are required</string>
     <string name="settings_cat_credentials">Credentials</string>
     <string name="settings_credentials">Credentials</string>
     <string name="settings_username">Username</string>
@@ -223,7 +225,7 @@
     <string name="title_about">About</string>
     <!-- Error message strings -->
     <string name="error_bookmark_incomplete_title">Cancel without saving?</string>
-    <string name="error_bookmark_incomplete">Press "Cancel" to abort!\nPress "Continue" to specify the required fields!</string>
+    <string name="error_bookmark_incomplete">Please fill in the required fields (label, hostname, port).\nPress "Cancel" to abort!\nPress "Continue" to go back and fill them in.</string>
     <string name="error_connection_failure">Could not establish a connection to the server!</string>
     <!-- Info message strings -->
     <string name="info_capabilities_changed">Screen settings changed to ones supported by the server instead.</string>
@@ -291,8 +293,11 @@
 
     <string name="agreements_consent_title">Agreement Review &amp; Confirmation</string>
     <string name="agreements_consent_message">Before first use, please read and confirm the Bihu Remote Desktop Privacy Policy and User Agreement in full. By clicking \"Agree and Continue\", you acknowledge that you have read, understood, and agree to the above agreements.</string>
+    <string name="agreements_privacy_section_title">Agreements &amp; Privacy</string>
     <string name="privacy_policy_section_title">Privacy Policy</string>
     <string name="user_agreement_section_title">User Agreement</string>
     <string name="btn_exit_app">Exit App</string>
     <string name="btn_agree_continue">Agree &amp; Continue</string>
+    <string name="agreement_viewer_close">Close</string>
+    <string name="agreement_load_failed">Failed to load agreement content, please try again later.</string>
 </resources>

@@ -15,6 +15,11 @@
     <PreferenceCategory
         android:key="category.host"
         android:title="@string/settings_cat_host">
+        <Preference
+            android:key="bookmark.required_hint"
+            android:persistent="false"
+            android:selectable="false"
+            android:title="@string/settings_required_hint" />
         <EditTextPreference
             android:key="bookmark.label"
             android:singleLine="true"

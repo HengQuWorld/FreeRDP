@@ -190,6 +190,11 @@ public class BookmarkActivity
 			getPreferenceManager().setSharedPreferencesMode(MODE_PRIVATE);
 			setPreferencesFromResource(R.xml.bookmark_settings, rootKey);
 
+			// Label, hostname and port are validated by BookmarkActivity.verifySettings().
+			markRequired("bookmark.label");
+			markRequired("bookmark.hostname");
+			markRequired("bookmark.port");
+
 			Preference credPref = findPreference("bookmark.credentials");
 			if (credPref != null)
 			{
@@ -224,6 +229,14 @@ public class BookmarkActivity
 					return res + "@" + colors;
 				});
 			}
+		}
+
+		private void markRequired(String key)
+		{
+			Preference pref = findPreference(key);
+			if (pref == null || pref.getTitle() == null)
+				return;
+			pref.setTitle(getString(R.string.settings_required_field_title, pref.getTitle()));
 		}
 	}
 

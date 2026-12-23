@@ -19,8 +19,8 @@ public class AgreementsConsentDialog extends Dialog
 {
 	private static final String PREFS_NAME = "freerdp_store";
 	private static final String KEY_AGREEMENTS_ACCEPTED = "launch_agreements_accepted_v1";
-	private static final String ASSET_PRIVACY_POLICY = "bihu-privacy-policy.md";
-	private static final String ASSET_USER_AGREEMENT = "bihu-user-agreement.md";
+	static final String ASSET_PRIVACY_POLICY = "bihu-privacy-policy.md";
+	static final String ASSET_USER_AGREEMENT = "bihu-user-agreement.md";
 
 	private final Runnable onAgree;
 	private final Runnable onExit;
@@ -45,8 +45,8 @@ public class AgreementsConsentDialog extends Dialog
 		Button btnExit = findViewById(R.id.btn_exit_app);
 		Button btnAgree = findViewById(R.id.btn_agree_continue);
 
-		String privacyContent = loadAssetText(ASSET_PRIVACY_POLICY);
-		String userContent = loadAssetText(ASSET_USER_AGREEMENT);
+		String privacyContent = loadAssetText(getContext(), ASSET_PRIVACY_POLICY);
+		String userContent = loadAssetText(getContext(), ASSET_USER_AGREEMENT);
 
 		privacyText.setText(stripMarkdownFormatting(privacyContent));
 		userText.setText(stripMarkdownFormatting(userContent));
@@ -73,9 +73,9 @@ public class AgreementsConsentDialog extends Dialog
 		}
 	}
 
-	private String loadAssetText(String assetName)
+	static String loadAssetText(Context context, String assetName)
 	{
-		try (InputStream is = getContext().getAssets().open(assetName);
+		try (InputStream is = context.getAssets().open(assetName);
 		     BufferedReader reader = new BufferedReader(new InputStreamReader(is, "UTF-8")))
 		{
 			StringBuilder sb = new StringBuilder();
@@ -92,7 +92,7 @@ public class AgreementsConsentDialog extends Dialog
 		}
 	}
 
-	private String stripMarkdownFormatting(String markdown)
+	static String stripMarkdownFormatting(String markdown)
 	{
 		if (markdown == null || markdown.isEmpty())
 			return "";
