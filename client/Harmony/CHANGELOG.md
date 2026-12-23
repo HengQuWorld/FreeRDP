@@ -1,7 +1,21 @@
 Changelog
 
-Notable user-facing changes in the HarmonyOS client.
+Notable user-facing changes in the HarmonyOS and Android clients.
 App releases use the 1.x tags; upstream FreeRDP 3.x tags are unrelated.
+
+Version 1.2.4 (2026-12-23)
+
+HarmonyOS client
+Added
+  Copy text to the system clipboard. The copy action now puts the text on the HarmonyOS pasteboard instead of only writing a log line, and reports when the system refuses the request.
+
+Android client
+Added
+  View the privacy policy and user agreement anytime. The About page now has an Agreements & Privacy section with Privacy Policy and User Agreement entries that open the full documents in the app. The first-launch agreement dialog also loads the official agreements, which are synced at build time.
+  Required fields are marked. The edit-connection page marks Label, Hostname and Port with * and shows a hint that these fields are required.
+
+Fixed
+  Stability improvements based on app-market crash reports. Session shutdown and clipboard callbacks no longer race against a freed session, and the native event queue is synchronized so cursor and input events cannot corrupt the heap.
 
 Version 1.2.3 (2026-10-21)
 
