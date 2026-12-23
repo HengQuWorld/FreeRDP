@@ -19,6 +19,8 @@
     <color name="tiger_text_tertiary">#78716C</color>
     <color name="tiger_primary_soft">#1F2C4F54</color>
     <color name="tiger_primary_pressed">#E02C4F54</color>
+    <color name="tiger_surface_translucent">#CCFDFBF7</color>
+    <color name="tiger_outline_translucent">#99E7E5E4</color>
 
     <declare-styleable name="IntEditTextPreference">
         <attr name="bounds_min" format="integer" />

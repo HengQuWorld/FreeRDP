@@ -58,4 +58,69 @@
         android:layout_centerHorizontal="true"
         android:visibility="gone" />
 
+    <!-- Non-modal gesture hint shown after each successful connection until dismissed.
+         It does not consume touches outside the dismiss action. -->
+    <LinearLayout
+        android:id="@+id/session_gesture_hint"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_alignParentTop="true"
+        android:layout_centerHorizontal="true"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="24dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/session_gesture_hint_background"
+        android:elevation="6dp"
+        android:orientation="vertical"
+        android:padding="16dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/session_gesture_hint_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/session_gesture_hint_title"
+            android:textColor="@color/tiger_primary"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/session_gesture_hint_move"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:lineSpacingExtra="2dp"
+            android:text="@string/session_gesture_hint_move_window"
+            android:textColor="@color/tiger_text_primary"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/session_gesture_hint_right_click"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:lineSpacingExtra="2dp"
+            android:text="@string/session_gesture_hint_right_click"
+            android:textColor="@color/tiger_text_primary"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/session_gesture_hint_dismiss"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/session_gesture_hint_button_background"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingStart="16dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="6dp"
+            android:text="@string/session_gesture_hint_dismiss"
+            android:textColor="@color/tiger_primary"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
 </RelativeLayout>

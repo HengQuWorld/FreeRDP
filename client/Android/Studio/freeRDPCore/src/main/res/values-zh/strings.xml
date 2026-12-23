@@ -152,6 +152,10 @@
     <string name="info_capabilities_changed">屏幕设置改为了服务器支持的设置。</string>
     <string name="info_reset_success">证书缓存已删除</string>
     <string name="info_reset_failed">无法删除证书缓存！</string>
+    <string name="session_gesture_hint_title">触控技巧</string>
+    <string name="session_gesture_hint_move_window">移动窗口：长按窗口标题栏并拖动</string>
+    <string name="session_gesture_hint_right_click">鼠标右键：长按其他区域，或用两指轻触</string>
+    <string name="session_gesture_hint_dismiss">知道了</string>
     <!-- Dialog strings -->
     <string name="dlg_title_verify_certificate">验证证书</string>
     <string name="dlg_msg_verify_certificate">无法验证远程计算机的身份。你不论如何都想连接吗？</string>

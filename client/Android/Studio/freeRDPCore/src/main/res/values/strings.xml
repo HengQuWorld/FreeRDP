@@ -216,6 +216,10 @@
     <string name="settings_description_disabled">Disabled</string>
     <!-- Session strings -->
     <string name="session_double_back_to_exit">Press back again to disconnect</string>
+    <string name="session_gesture_hint_title">Touch tips</string>
+    <string name="session_gesture_hint_move_window">Move a window: press and hold its title bar, then drag</string>
+    <string name="session_gesture_hint_right_click">Right-click: press and hold elsewhere, or tap with two fingers</string>
+    <string name="session_gesture_hint_dismiss">Got it</string>
     <!-- Activity titles -->
     <string name="title_bookmark_settings">Connection Settings</string>
     <string name="title_application_settings">Settings</string>
@@ -268,6 +272,7 @@
     <string name="preference_key_ui_hide_zoom_controls" translatable="false">ui.hide_zoom_controls</string>
     <string name="preference_key_ui_hide_action_bar" translatable="false">ui.hide_action_bar</string>
     <string name="preference_key_ui_use_back_as_altf4" translatable="false">ui.use_back_as_altf4</string>
+    <string name="preference_key_ui_gesture_hint_dismissed" translatable="false">ui.gesture_hint_dismissed</string>
     <string-array name="debug_array" translatable="false">
         <item>OFF</item>
         <item>FATAL</item>

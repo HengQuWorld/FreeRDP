@@ -255,6 +255,22 @@ public class ApplicationSettingsActivity
 		    context.getString(R.string.preference_key_ui_use_back_as_altf4), false);
 	}
 
+	public static boolean isGestureHintDismissed(Context context)
+	{
+		SharedPreferences preferences = get(context);
+		return preferences.getBoolean(
+		    context.getString(R.string.preference_key_ui_gesture_hint_dismissed), false);
+	}
+
+	public static void setGestureHintDismissed(Context context, boolean dismissed)
+	{
+		SharedPreferences preferences = get(context);
+		preferences.edit()
+		    .putBoolean(context.getString(R.string.preference_key_ui_gesture_hint_dismissed),
+		                dismissed)
+		    .apply();
+	}
+
 	public static boolean getAcceptAllCertificates(Context context)
 	{
 		SharedPreferences preferences = get(context);

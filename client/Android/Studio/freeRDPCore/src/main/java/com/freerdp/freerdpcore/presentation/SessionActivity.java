@@ -74,6 +74,7 @@ public class SessionActivity extends AppCompatActivity
 	private static final int REFRESH_SESSIONVIEW = 1;
 	private static final int DISPLAY_TOAST = 2;
 	private static final int GRAPHICS_CHANGED = 6;
+	private static final long GESTURE_HINT_DURATION_MS = 5000;
 
 	private final Handler uiHandler = new Handler(Looper.getMainLooper()) {
 		@Override public void handleMessage(Message msg)
@@ -780,6 +781,8 @@ public class SessionActivity extends AppCompatActivity
 
 		dialogs.dismissProgress();
 
+		showGestureHintIfNeeded();
+
 		if (session.getBookmark() == null)
 		{
 			// Return immediately if we launch from URI
@@ -797,6 +800,47 @@ public class SessionActivity extends AppCompatActivity
 				sessionViewModel.recordQuickConnectHistory(session.getBookmark().getHostname());
 			}
 		}
+	}
+
+	private void showGestureHintIfNeeded()
+	{
+		if (ApplicationSettingsActivity.isGestureHintDismissed(this))
+			return;
+
+		final View hint = findViewById(R.id.session_gesture_hint);
+		if (hint == null)
+			return;
+
+		hint.setAlpha(0f);
+		hint.setVisibility(View.VISIBLE);
+		hint.animate().alpha(1f).setDuration(200).start();
+
+		final Runnable fadeOut = new Runnable() {
+			@Override public void run()
+			{
+				fadeOutGestureHint(hint);
+			}
+		};
+		hint.postDelayed(fadeOut, GESTURE_HINT_DURATION_MS);
+
+		final View dismiss = findViewById(R.id.session_gesture_hint_dismiss);
+		if (dismiss != null)
+		{
+			dismiss.setOnClickListener(v -> {
+				ApplicationSettingsActivity.setGestureHintDismissed(this, true);
+				hint.removeCallbacks(fadeOut);
+				fadeOutGestureHint(hint);
+			});
+		}
+	}
+
+	private void fadeOutGestureHint(final View hint)
+	{
+		hint.animate()
+		    .alpha(0f)
+		    .setDuration(300)
+		    .withEndAction(() -> hint.setVisibility(View.GONE))
+		    .start();
 	}
 
 	private void onSessionFailed()
